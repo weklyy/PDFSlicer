@@ -835,10 +835,10 @@ export const dictionaries: Record<Language, Dictionary> = {
 };
 
 export function getDefaultLanguage(): Language {
-  const browserLang = (navigator.language || 'zh').split('-')[0].toLowerCase();
   const supported: Language[] = ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de'];
-  if (supported.includes(browserLang as Language)) {
-    return browserLang as Language;
+  const envLang = (import.meta.env.VITE_DEFAULT_LANG || '').trim().toLowerCase();
+  if (supported.includes(envLang as Language)) {
+    return envLang as Language;
   }
-  return 'zh';
+  return 'en';
 }
