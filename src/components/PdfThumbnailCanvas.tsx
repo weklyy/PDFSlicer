@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { PDFDocumentProxy, renderPdfPageToCanvas } from '../lib/pdfRenderer';
+import {
+  RedactionBox,
+  RedactionMaskStyle,
+  drawRedactionsOnCanvas,
+} from '../lib/privacyRedaction';
 import { cn } from '../lib/utils';
 
 interface PdfThumbnailCanvasProps {
@@ -10,6 +15,9 @@ interface PdfThumbnailCanvasProps {
   className?: string;
   aspectRatio?: number;
   eager?: boolean;
+  redactions?: RedactionBox[];
+  maskStyle?: RedactionMaskStyle;
+  hideRedactions?: boolean;
 }
 
 export function PdfThumbnailCanvas({
@@ -20,11 +28,16 @@ export function PdfThumbnailCanvas({
   className,
   aspectRatio = 595 / 842,
   eager = false,
+  redactions,
+  maskStyle = 'solid',
+  hideRedactions = false,
 }: PdfThumbnailCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isVisible, setIsVisible] = useState(eager);
   const [rendered, setRendered] = useState(false);
+  const [renderVersion, setRenderVersion] = useState(0);
 
   useEffect(() => {
     if (eager) {
@@ -46,14 +59,19 @@ export function PdfThumbnailCanvas({
     return () => observer.disconnect();
   }, [eager]);
 
+  // Step 1: Render base PDF page into an offscreen buffer canvas
   useEffect(() => {
-    if (!isVisible || !pdfDoc || !canvasRef.current) return;
+    if (!isVisible || !pdfDoc) return;
     let cancelled = false;
     setRendered(false);
 
-    renderPdfPageToCanvas(pdfDoc, pageNumber, canvasRef.current, targetWidth, extraRotation)
+    const offscreen = document.createElement('canvas');
+    renderPdfPageToCanvas(pdfDoc, pageNumber, offscreen, targetWidth, extraRotation)
       .then(() => {
-        if (!cancelled) setRendered(true);
+        if (cancelled) return;
+        rawCanvasRef.current = offscreen;
+        setRendered(true);
+        setRenderVersion((v) => v + 1);
       })
       .catch(() => {
         // Ignore cancelled/stale renders
@@ -63,6 +81,27 @@ export function PdfThumbnailCanvas({
       cancelled = true;
     };
   }, [isVisible, pdfDoc, pageNumber, targetWidth, extraRotation]);
+
+  // Step 2: Blit base canvas and apply live redactions (instant toggle / style switching)
+  useEffect(() => {
+    const raw = rawCanvasRef.current;
+    const dest = canvasRef.current;
+    if (!rendered || !raw || !dest) return;
+
+    dest.width = raw.width;
+    dest.height = raw.height;
+    dest.style.width = raw.style.width;
+    dest.style.height = raw.style.height;
+
+    const ctx = dest.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, dest.width, dest.height);
+    ctx.drawImage(raw, 0, 0);
+
+    if (!hideRedactions && redactions && redactions.length > 0) {
+      drawRedactionsOnCanvas(ctx, dest.width, dest.height, redactions, extraRotation, maskStyle);
+    }
+  }, [rendered, renderVersion, redactions, maskStyle, extraRotation, hideRedactions]);
 
   return (
     <div

@@ -13,6 +13,13 @@ import {
   isConvexQuad,
   renderProcessedImageCanvas,
 } from './imageProcessor';
+import type { PDFDocumentProxy } from './pdfRenderer';
+import {
+  RedactionBox,
+  RedactionMaskStyle,
+  drawRedactionsOnCanvas,
+  inverseTransformBoxFromRotation,
+} from './privacyRedaction';
 
 export type PaperSizeKey = 'a4' | 'a3' | 'letter' | 'legal' | 'auto';
 export type OrientationKey = 'auto' | 'portrait' | 'landscape';
@@ -116,6 +123,14 @@ export interface PdfPageMeta {
 export interface ExtractPageConfig {
   pageNumber: number; // 1-based original page index
   rotationDelta: number; // additional clockwise rotation 0, 90, 180, 270
+  redactions?: RedactionBox[];
+}
+
+export interface ExtractExportOptions {
+  pdfJsDoc?: PDFDocumentProxy | null;
+  maskStyle?: RedactionMaskStyle;
+  flattenRedactedPages?: boolean;
+  onProgress?: (current: number, total: number) => void;
 }
 
 export interface SlicePlan {
@@ -644,7 +659,8 @@ export function formatPageRange(pages: number[]): string {
 
 export async function extractPdfPagesAdvanced(
   file: File,
-  configs: ExtractPageConfig[]
+  configs: ExtractPageConfig[],
+  options?: ExtractExportOptions
 ): Promise<Blob> {
   if (configs.length === 0) {
     throw new Error('No valid pages selected.');
@@ -659,17 +675,93 @@ export async function extractPdfPagesAdvanced(
     throw new Error('No valid pages selected.');
   }
 
-  const indices = validConfigs.map((c) => c.pageNumber - 1);
-  const copiedPages = await outPdf.copyPages(pdfDoc, indices);
+  const maskStyle: RedactionMaskStyle = options?.maskStyle ?? 'solid';
+  const flattenRedactedPages = options?.flattenRedactedPages ?? true;
+  const pdfJsDoc = options?.pdfJsDoc ?? null;
 
-  copiedPages.forEach((page, i) => {
-    const delta = validConfigs[i].rotationDelta;
-    if (delta % 360 !== 0) {
-      const current = page.getRotation().angle;
-      page.setRotation(degrees((current + delta) % 360));
+  for (let i = 0; i < validConfigs.length; i++) {
+    const cfg = validConfigs[i];
+    options?.onProgress?.(i + 1, validConfigs.length);
+
+    const activeRedactions = (cfg.redactions || []).filter((r) => r.enabled);
+    const delta = ((cfg.rotationDelta % 360) + 360) % 360;
+
+    if (activeRedactions.length > 0 && flattenRedactedPages && pdfJsDoc) {
+      // Irreversible privacy redaction: rasterize page at high DPI, burn redaction pixels, embed cleanly
+      const jsPage = await pdfJsDoc.getPage(cfg.pageNumber);
+      const finalRot = (jsPage.rotate + delta) % 360;
+      const unscaled = jsPage.getViewport({ scale: 1, rotation: finalRot });
+      const maxDim = Math.max(unscaled.width, unscaled.height, 1);
+      const renderScale = Math.min(2.75, Math.max(1.5, 2400 / maxDim));
+      const viewport = jsPage.getViewport({ scale: renderScale, rotation: finalRot });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Unable to obtain 2D context for privacy flattening.');
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      await jsPage.render({
+        canvasContext: ctx,
+        viewport,
+        canvas,
+      }).promise;
+
+      drawRedactionsOnCanvas(ctx, canvas.width, canvas.height, activeRedactions, delta, maskStyle);
+
+      const jpegBlob: Blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
+          'image/jpeg',
+          0.93
+        );
+      });
+      const imgBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+      const embeddedImg = await outPdf.embedJpg(imgBytes);
+      const newPage = outPdf.addPage([unscaled.width, unscaled.height]);
+      newPage.drawImage(embeddedImg, {
+        x: 0,
+        y: 0,
+        width: unscaled.width,
+        height: unscaled.height,
+      });
+      continue;
     }
-    outPdf.addPage(page);
-  });
+
+    // Native vector copy (either no redactions or user opted for vector overlay mode)
+    const [copiedPage] = await outPdf.copyPages(pdfDoc, [cfg.pageNumber - 1]);
+    const baseRot = ((copiedPage.getRotation().angle % 360) + 360) % 360;
+
+    if (activeRedactions.length > 0) {
+      const { width: rawW, height: rawH } = copiedPage.getSize();
+      const fillColor =
+        maskStyle === 'solid'
+          ? rgb(0.06, 0.09, 0.16)
+          : maskStyle === 'mosaic'
+          ? rgb(0.24, 0.29, 0.37)
+          : rgb(0.84, 0.87, 0.91);
+
+      for (const box of activeRedactions) {
+        const rawBox = inverseTransformBoxFromRotation(box, baseRot);
+        copiedPage.drawRectangle({
+          x: rawBox.x * rawW,
+          y: (1 - (rawBox.y + rawBox.h)) * rawH,
+          width: rawBox.w * rawW,
+          height: rawBox.h * rawH,
+          color: fillColor,
+          opacity: 1,
+        });
+      }
+    }
+
+    if (delta !== 0) {
+      copiedPage.setRotation(degrees((baseRot + delta) % 360));
+    }
+    outPdf.addPage(copiedPage);
+  }
 
   const pdfBytes = await outPdf.save();
   return new Blob([pdfBytes], { type: 'application/pdf' });

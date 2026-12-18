@@ -226,6 +226,56 @@ export interface Dictionary {
   inspectPage: string;
   loadingPages: string;
 
+  // Privacy Protection & Auto-Redaction
+  privacyTitle: string;
+  privacyScanBtn: string;
+  privacyScanningProgress: string;
+  privacyCancelScan: string;
+  privacyRescanPage: string;
+  privacyEngineHybrid: string;
+  privacyEngineLocal: string;
+  privacyEngineHybridHint: string;
+  privacyEngineLocalHint: string;
+  privacyCatPhone: string;
+  privacyCatIdCard: string;
+  privacyCatSignature: string;
+  privacyCatBankCard: string;
+  privacyCatEmailAddress: string;
+  privacyCatCustom: string;
+  privacyCustomPlaceholder: string;
+  privacyCustomApply: string;
+  privacyStyleLabel: string;
+  privacyStyleSolid: string;
+  privacyStyleMosaic: string;
+  privacyStyleBlur: string;
+  privacyFlattenLabel: string;
+  privacyFlattenDescSafe: string;
+  privacyFlattenDescWarn: string;
+  privacyFoundCount: string;
+  privacyActiveSummary: string;
+  privacyNoHits: string;
+  privacyClearAll: string;
+  privacyClearPage: string;
+  privacyEditPage: string;
+  privacyToolSelect: string;
+  privacyToolDraw: string;
+  privacyHoldCompare: string;
+  privacySourceLocal: string;
+  privacySourceAi: string;
+  privacySourceManual: string;
+  privacyManualLabel: string;
+  privacyDrawHint: string;
+  privacySelectHint: string;
+  privacyScanDoneToast: string;
+  privacyScanNoneToast: string;
+  privacyScanCancelledToast: string;
+  privacyAiFallbackToast: string;
+  privacyEnableAll: string;
+  privacyDisableAll: string;
+  privacyPageItemsTitle: string;
+  privacyNoPageItems: string;
+  privacyExportRedactedNote: string;
+
   // Slice Mode
   sliceTitle: string;
   sliceAction: string;
@@ -459,6 +509,55 @@ const zh: Dictionary = {
   inspectPage: '放大查看',
   loadingPages: '正在解析文档缩略图...',
 
+  privacyTitle: '隐私保护与自动打码',
+  privacyScanBtn: '自动扫描隐私',
+  privacyScanningProgress: '正在扫描 ({current}/{total})',
+  privacyCancelScan: '停止扫描',
+  privacyRescanPage: '重扫本页',
+  privacyEngineHybrid: '混合智能',
+  privacyEngineLocal: '仅本地离线',
+  privacyEngineHybridHint: '本地秒识文本号码 + AI 视觉识别手写签名与扫描件（服务端不留存图像）',
+  privacyEngineLocalHint: '纯浏览器离线扫描文本层，不包含手写签名与图片型扫描件',
+  privacyCatPhone: '电话号码',
+  privacyCatIdCard: '身份证 / 证件号',
+  privacyCatSignature: '手写签名 / 私章',
+  privacyCatBankCard: '银行卡号',
+  privacyCatEmailAddress: '邮箱 / 详细住址',
+  privacyCatCustom: '自定义敏感词',
+  privacyCustomPlaceholder: '输入姓名、公司名等，逗号或换行分隔',
+  privacyCustomApply: '立即匹配',
+  privacyStyleLabel: '打码样式',
+  privacyStyleSolid: '纯黑遮盖',
+  privacyStyleMosaic: '马赛克',
+  privacyStyleBlur: '高斯模糊',
+  privacyFlattenLabel: '彻底脱敏固化（防复制还原）',
+  privacyFlattenDescSafe: '含打码页面导出时烧录为高清像素图像，底层敏感文字彻底销毁，其余页面保持矢量清晰',
+  privacyFlattenDescWarn: '仅表层覆盖矢量遮罩，文件更小，但原底层文字仍可能被选中或提取',
+  privacyFoundCount: '{count} 处隐私',
+  privacyActiveSummary: '生效 {active} / 共 {total} 处',
+  privacyNoHits: '尚未检测到所选隐私项，可点击任意页面手动框选补码',
+  privacyClearAll: '清空全部打码',
+  privacyClearPage: '清空本页',
+  privacyEditPage: '隐私精修 / 放大',
+  privacyToolSelect: '选择调整',
+  privacyToolDraw: '框选补码',
+  privacyHoldCompare: '按住对比原图',
+  privacySourceLocal: '本地',
+  privacySourceAi: 'AI',
+  privacySourceManual: '手动',
+  privacyManualLabel: '手动打码',
+  privacyDrawHint: '在页面上按住并拖拽鼠标即可新增打码框',
+  privacySelectHint: '点击框选中，拖拽移动或拖动四角缩放，按 Delete 删除',
+  privacyScanDoneToast: '隐私扫描完成，共识别 {count} 处敏感区域',
+  privacyScanNoneToast: '扫描完成，未发现匹配的隐私信息',
+  privacyScanCancelledToast: '已停止扫描，已保留已完成页面的识别结果',
+  privacyAiFallbackToast: 'AI 视觉识别暂不可用，已保留本地文本层识别结果',
+  privacyEnableAll: '全部启用',
+  privacyDisableAll: '全部停用',
+  privacyPageItemsTitle: '本页隐私清单',
+  privacyNoPageItems: '本页暂无打码区域，可切换至「框选补码」手动拖拽添加或点击重扫本页',
+  privacyExportRedactedNote: '导出将包含 {count} 处隐私打码',
+
   sliceTitle: '长图 / 宽图 PDF 打印分页',
   sliceAction: '生成分页 PDF',
   tabBlueprint: '分割线蓝图预览',
@@ -691,6 +790,55 @@ const en: Dictionary = {
   inspectPage: 'Zoom Inspect',
   loadingPages: 'Rendering page thumbnails...',
 
+  privacyTitle: 'Privacy Protection & Redaction',
+  privacyScanBtn: 'Auto-Detect Privacy',
+  privacyScanningProgress: 'Scanning ({current}/{total})',
+  privacyCancelScan: 'Stop Scan',
+  privacyRescanPage: 'Rescan Page',
+  privacyEngineHybrid: 'Hybrid AI',
+  privacyEngineLocal: 'Local Offline',
+  privacyEngineHybridHint: 'Local text regex + AI vision for signatures & scanned pages (zero server retention)',
+  privacyEngineLocalHint: '100% offline browser text-layer scan (excludes handwritten signatures & scans)',
+  privacyCatPhone: 'Phone Numbers',
+  privacyCatIdCard: 'ID & Passports',
+  privacyCatSignature: 'Signatures & Seals',
+  privacyCatBankCard: 'Bank Cards',
+  privacyCatEmailAddress: 'Email & Address',
+  privacyCatCustom: 'Custom Keywords',
+  privacyCustomPlaceholder: 'Enter names or terms, separated by commas',
+  privacyCustomApply: 'Match Now',
+  privacyStyleLabel: 'Redaction Style',
+  privacyStyleSolid: 'Solid Black',
+  privacyStyleMosaic: 'Mosaic',
+  privacyStyleBlur: 'Blur',
+  privacyFlattenLabel: 'Irreversible Flatten (Anti-Copy)',
+  privacyFlattenDescSafe: 'Redacted pages are burned into high-DPI pixels so hidden text cannot be copied; untouched pages stay vector',
+  privacyFlattenDescWarn: 'Vector overlay only; smaller file, but underlying text may still be selectable or extracted',
+  privacyFoundCount: '{count} redacted',
+  privacyActiveSummary: '{active} active / {total} total',
+  privacyNoHits: 'No sensitive items detected yet. Click any page to draw redaction boxes manually.',
+  privacyClearAll: 'Clear All Masks',
+  privacyClearPage: 'Clear Page',
+  privacyEditPage: 'Review & Redact',
+  privacyToolSelect: 'Select & Adjust',
+  privacyToolDraw: 'Draw Mask',
+  privacyHoldCompare: 'Hold to Compare',
+  privacySourceLocal: 'Local',
+  privacySourceAi: 'AI',
+  privacySourceManual: 'Manual',
+  privacyManualLabel: 'Manual Redaction',
+  privacyDrawHint: 'Drag across the page to draw a new redaction box',
+  privacySelectHint: 'Click a box to select, drag to move or resize corners, press Delete to remove',
+  privacyScanDoneToast: 'Privacy scan complete: found {count} sensitive region(s)',
+  privacyScanNoneToast: 'Scan complete: no matching sensitive items found',
+  privacyScanCancelledToast: 'Scan stopped; completed pages were kept',
+  privacyAiFallbackToast: 'AI visual detection unavailable; local text detections were kept',
+  privacyEnableAll: 'Enable All',
+  privacyDisableAll: 'Disable All',
+  privacyPageItemsTitle: 'Page Detections',
+  privacyNoPageItems: 'No redactions on this page yet. Switch to Draw Mask or rescan this page.',
+  privacyExportRedactedNote: 'Export includes {count} active redaction(s)',
+
   sliceTitle: 'Long / Wide PDF Print Tiler',
   sliceAction: 'Slice PDF',
   tabBlueprint: 'Cut-Line Blueprint',
@@ -744,6 +892,8 @@ const ja: Dictionary = {
   sort: '並び替え',
   selectAll: 'すべて選択',
   deselectAll: '選択解除',
+  privacyTitle: 'プライバシー保護・自動墨消し',
+  privacyScanBtn: 'プライバシーを自動検出',
 };
 
 const ko: Dictionary = {
@@ -774,6 +924,8 @@ const ko: Dictionary = {
   sort: '정렬',
   selectAll: '전체 선택',
   deselectAll: '선택 해제',
+  privacyTitle: '개인정보 보호 및 자동 마스킹',
+  privacyScanBtn: '개인정보 자동 스캔',
 };
 
 const es: Dictionary = {
@@ -790,6 +942,8 @@ const es: Dictionary = {
   generatePdf: 'Crear PDF',
   extractAction: 'Extraer PDF',
   sliceAction: 'Dividir PDF',
+  privacyTitle: 'Protección de Privacidad',
+  privacyScanBtn: 'Detectar Privacidad',
 };
 
 const fr: Dictionary = {
@@ -806,6 +960,8 @@ const fr: Dictionary = {
   generatePdf: 'Créer le PDF',
   extractAction: 'Extraire le PDF',
   sliceAction: 'Découper le PDF',
+  privacyTitle: 'Protection de la Vie Privée',
+  privacyScanBtn: 'Détecter les Données',
 };
 
 const de: Dictionary = {
@@ -822,6 +978,8 @@ const de: Dictionary = {
   generatePdf: 'PDF erstellen',
   extractAction: 'PDF extrahieren',
   sliceAction: 'PDF schneiden',
+  privacyTitle: 'Datenschutz & Schwärzung',
+  privacyScanBtn: 'Sensible Daten erkennen',
 };
 
 export const dictionaries: Record<Language, Dictionary> = {
