@@ -12,9 +12,25 @@ export const languageNames: Record<Language, string> = {
 
 export interface Dictionary {
   appName: string;
+  modeStudio: string;
   modeImageToPdf: string;
   modeExtract: string;
   modeSlice: string;
+
+  // Unified Studio
+  addFiles: string;
+  dropMixedHere: string;
+  dropMixedHint: string;
+  dropToAppendMixed: string;
+  exportAllPdf: string;
+  exportSelectedPdf: string;
+  studioSummaryImages: string;
+  studioSummaryPdfs: string;
+  imageLayoutSettings: string;
+  pageSelectionTitle: string;
+  mixedPageRangePlaceholder: string;
+  keepSelectedOnly: string;
+  noFilesMatch: string;
 
   // Common
   uploadPdf: string;
@@ -303,9 +319,24 @@ export interface Dictionary {
 
 const zh: Dictionary = {
   appName: 'PDF 工作台',
+  modeStudio: '文档组装与整理',
   modeImageToPdf: '图片转 PDF',
   modeExtract: '页面提取与整理',
   modeSlice: '长图分页分割',
+
+  addFiles: '添加文件',
+  dropMixedHere: '拖入图片或 PDF 文件，自由混排、精修与整理',
+  dropMixedHint: '支持同时导入多份 PDF 与多张图片（JPG · PNG · WebP）· 拖拽排序 · 切白边去水印 · 隐私脱敏',
+  dropToAppendMixed: '松开鼠标即可追加导入图片或 PDF',
+  exportAllPdf: '导出 PDF',
+  exportSelectedPdf: '仅导出已选',
+  studioSummaryImages: '{n} 张图片',
+  studioSummaryPdfs: '{n} 页 PDF',
+  imageLayoutSettings: '图片页面排版设置',
+  pageSelectionTitle: '页码快选与提取',
+  mixedPageRangePlaceholder: '按当前页序快选，如：1, 3, 5-10',
+  keepSelectedOnly: '仅保留已选页',
+  noFilesMatch: '没有匹配的页面',
 
   uploadPdf: '选择 PDF 文件',
   replacePdf: '更换文件',
@@ -584,9 +615,24 @@ const zh: Dictionary = {
 
 const en: Dictionary = {
   appName: 'PDF Studio',
+  modeStudio: 'Assemble & Organize',
   modeImageToPdf: 'Images to PDF',
   modeExtract: 'Extract & Organize',
   modeSlice: 'Long Format Slicer',
+
+  addFiles: 'Add Files',
+  dropMixedHere: 'Drop images or PDF files to assemble, clean & organize',
+  dropMixedHint: 'Mix multiple PDFs and images (JPG · PNG · WebP) in one grid · Reorder · Auto-trim · Privacy redact',
+  dropToAppendMixed: 'Drop images or PDFs anywhere to append',
+  exportAllPdf: 'Export PDF',
+  exportSelectedPdf: 'Export Selected',
+  studioSummaryImages: '{n} images',
+  studioSummaryPdfs: '{n} PDF pages',
+  imageLayoutSettings: 'Image Page Setup',
+  pageSelectionTitle: 'Page Selection & Extract',
+  mixedPageRangePlaceholder: 'Select by page order, e.g. 1, 3, 5-10',
+  keepSelectedOnly: 'Keep Selected Only',
+  noFilesMatch: 'No matching pages found',
 
   uploadPdf: 'Select PDF File',
   replacePdf: 'Replace File',
@@ -867,9 +913,11 @@ const en: Dictionary = {
 const ja: Dictionary = {
   ...en,
   appName: 'PDF スタジオ',
+  modeStudio: 'ドキュメント作成・整理',
   modeImageToPdf: '画像から PDF',
   modeExtract: 'ページ抽出・整理',
   modeSlice: '長尺 PDF 分割',
+  addFiles: 'ファイルを追加',
   uploadPdf: 'PDF ファイルを選択',
   replacePdf: 'ファイルを変更',
   dropPdfHere: 'PDF をここにドロップ、またはクリックして選択',
@@ -881,6 +929,8 @@ const ja: Dictionary = {
   downloadPdf: 'PDF をダウンロード',
   previewResult: 'プレビュー',
   generatePdf: 'PDF を作成',
+  exportAllPdf: 'PDF を書き出す',
+  exportSelectedPdf: '選択ページのみ書出',
   extractAction: 'PDF を抽出',
   sliceAction: 'PDF を分割',
   pageSetup: 'ページ設定',
@@ -899,9 +949,11 @@ const ja: Dictionary = {
 const ko: Dictionary = {
   ...en,
   appName: 'PDF 스튜디오',
+  modeStudio: '문서 조합 및 정리',
   modeImageToPdf: '이미지를 PDF로',
   modeExtract: '페이지 추출 및 정리',
   modeSlice: '긴 PDF 분할',
+  addFiles: '파일 추가',
   uploadPdf: 'PDF 파일 선택',
   replacePdf: '파일 변경',
   dropPdfHere: '여기에 PDF를 놓거나 클릭하여 선택',
@@ -913,6 +965,8 @@ const ko: Dictionary = {
   downloadPdf: 'PDF 다운로드',
   previewResult: '미리보기',
   generatePdf: 'PDF 생성',
+  exportAllPdf: 'PDF 내보내기',
+  exportSelectedPdf: '선택 페이지만 내보내기',
   extractAction: 'PDF 추출',
   sliceAction: 'PDF 분할',
   pageSetup: '페이지 설정',
@@ -931,15 +985,19 @@ const ko: Dictionary = {
 const es: Dictionary = {
   ...en,
   appName: 'PDF Studio',
+  modeStudio: 'Ensamblar y Organizar',
   modeImageToPdf: 'Imágenes a PDF',
   modeExtract: 'Extraer y Organizar',
   modeSlice: 'Dividir PDF Largo',
+  addFiles: 'Añadir archivos',
   uploadPdf: 'Seleccionar PDF',
   dropPdfHere: 'Suelta tu PDF aquí o haz clic para buscar',
   dropImagesHere: 'Suelta imágenes aquí o haz clic para importar',
   addImages: 'Añadir imágenes',
   downloadPdf: 'Descargar PDF',
   generatePdf: 'Crear PDF',
+  exportAllPdf: 'Exportar PDF',
+  exportSelectedPdf: 'Exportar selección',
   extractAction: 'Extraer PDF',
   sliceAction: 'Dividir PDF',
   privacyTitle: 'Protección de Privacidad',
@@ -949,15 +1007,19 @@ const es: Dictionary = {
 const fr: Dictionary = {
   ...en,
   appName: 'PDF Studio',
+  modeStudio: 'Assembler et Organiser',
   modeImageToPdf: 'Images en PDF',
   modeExtract: 'Extraire et Organiser',
   modeSlice: 'Découper PDF Long',
+  addFiles: 'Ajouter des fichiers',
   uploadPdf: 'Choisir un PDF',
   dropPdfHere: 'Déposez votre PDF ici ou cliquez pour parcourir',
   dropImagesHere: 'Déposez des images ici ou cliquez pour importer',
   addImages: 'Ajouter des images',
   downloadPdf: 'Télécharger le PDF',
   generatePdf: 'Créer le PDF',
+  exportAllPdf: 'Exporter le PDF',
+  exportSelectedPdf: 'Exporter la sélection',
   extractAction: 'Extraire le PDF',
   sliceAction: 'Découper le PDF',
   privacyTitle: 'Protection de la Vie Privée',
@@ -967,15 +1029,19 @@ const fr: Dictionary = {
 const de: Dictionary = {
   ...en,
   appName: 'PDF Studio',
+  modeStudio: 'Zusammenstellen & Ordnen',
   modeImageToPdf: 'Bilder zu PDF',
   modeExtract: 'Seiten extrahieren',
   modeSlice: 'PDF schneiden',
+  addFiles: 'Dateien hinzufügen',
   uploadPdf: 'PDF auswählen',
   dropPdfHere: 'PDF hier ablegen oder klicken',
   dropImagesHere: 'Bilder hier ablegen oder klicken',
   addImages: 'Bilder hinzufügen',
   downloadPdf: 'PDF herunterladen',
   generatePdf: 'PDF erstellen',
+  exportAllPdf: 'PDF exportieren',
+  exportSelectedPdf: 'Auswahl exportieren',
   extractAction: 'PDF extrahieren',
   sliceAction: 'PDF schneiden',
   privacyTitle: 'Datenschutz & Schwärzung',

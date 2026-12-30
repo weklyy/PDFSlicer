@@ -696,29 +696,38 @@ export async function extractPdfPagesAdvanced(
       const viewport = jsPage.getViewport({ scale: renderScale, rotation: finalRot });
 
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.floor(viewport.width));
-      canvas.height = Math.max(1, Math.floor(viewport.height));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Unable to obtain 2D context for privacy flattening.');
+      let jpegBlob: Blob;
+      try {
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        const ctx = canvas.getContext('2d', {
+          alpha: false,
+          willReadFrequently: maskStyle === 'mosaic',
+        });
+        if (!ctx) throw new Error('Unable to obtain 2D context for privacy flattening.');
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      await jsPage.render({
-        canvasContext: ctx,
-        viewport,
-        canvas,
-      }).promise;
+        await jsPage.render({
+          canvasContext: ctx,
+          viewport,
+          canvas,
+        }).promise;
 
-      drawRedactionsOnCanvas(ctx, canvas.width, canvas.height, activeRedactions, delta, maskStyle);
+        drawRedactionsOnCanvas(ctx, canvas.width, canvas.height, activeRedactions, delta, maskStyle);
 
-      const jpegBlob: Blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
-          'image/jpeg',
-          0.93
-        );
-      });
+        jpegBlob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
+            'image/jpeg',
+            0.93
+          );
+        });
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
       const imgBytes = new Uint8Array(await jpegBlob.arrayBuffer());
       const embeddedImg = await outPdf.embedJpg(imgBytes);
       const newPage = outPdf.addPage([unscaled.width, unscaled.height]);
@@ -761,6 +770,240 @@ export async function extractPdfPagesAdvanced(
       copiedPage.setRotation(degrees((baseRot + delta) % 360));
     }
     outPdf.addPage(copiedPage);
+  }
+
+  const pdfBytes = await outPdf.save();
+  return new Blob([pdfBytes], { type: 'application/pdf' });
+}
+
+export type UnifiedExportEntry =
+  | {
+      kind: 'image' | 'blank';
+      image: ImageItem;
+    }
+  | {
+      kind: 'pdf';
+      sourcePdfId: string;
+      pageNumber: number; // 1-based page number inside source PDF
+      rotationDelta: number;
+      redactions?: RedactionBox[];
+    };
+
+export interface UnifiedPdfSourceRef {
+  file: File;
+  pdfJsDoc: PDFDocumentProxy;
+}
+
+export interface UnifiedExportOptions {
+  imageSettings: GlobalImagePdfSettings;
+  pdfSources: Map<string, UnifiedPdfSourceRef>;
+  maskStyle: RedactionMaskStyle;
+  flattenRedactedPages: boolean;
+  onProgress?: (current: number, total: number) => void;
+}
+
+/**
+ * Export an ordered mixed stream of Images, Blank pages, and pages from one or more PDF files
+ * into a single PDF, preserving vector fidelity for unredacted PDF pages and irreversibly flattening
+ * redacted PDF pages when requested.
+ */
+export async function buildUnifiedPdf(
+  entries: UnifiedExportEntry[],
+  options: UnifiedExportOptions
+): Promise<Blob> {
+  if (entries.length === 0) {
+    throw new Error('No pages to export.');
+  }
+
+  const outPdf = await PDFDocument.create();
+  const { imageSettings, pdfSources, maskStyle, flattenRedactedPages, onProgress } = options;
+  const helvetica =
+    imageSettings.pageNumbers !== 'none'
+      ? await outPdf.embedFont(StandardFonts.Helvetica)
+      : null;
+
+  // Lazy-load each referenced pdf-lib source document at most once
+  const loadedPdfLibDocs = new Map<string, PDFDocument>();
+  const getPdfLibDoc = async (sourcePdfId: string): Promise<PDFDocument> => {
+    const existing = loadedPdfLibDocs.get(sourcePdfId);
+    if (existing) return existing;
+    const src = pdfSources.get(sourcePdfId);
+    if (!src) throw new Error(`Missing PDF source: ${sourcePdfId}`);
+    const arrayBuffer = await src.file.arrayBuffer();
+    const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    loadedPdfLibDocs.set(sourcePdfId, doc);
+    return doc;
+  };
+
+  const total = entries.length;
+
+  const drawPageNumberIfNeeded = (
+    page: ReturnType<PDFDocument['addPage']>,
+    indexZeroBased: number,
+    marginPt: number
+  ) => {
+    if (!helvetica || imageSettings.pageNumbers === 'none') return;
+    const { width } = page.getSize();
+    const label = `${indexZeroBased + 1} / ${total}`;
+    const textWidth = helvetica.widthOfTextAtSize(label, 9);
+    const tx =
+      imageSettings.pageNumbers === 'center'
+        ? (width - textWidth) / 2
+        : width - Math.max(marginPt, 24) - textWidth;
+    page.drawText(label, {
+      x: Math.max(12, tx),
+      y: 14,
+      size: 9,
+      font: helvetica,
+      color: rgb(0.45, 0.48, 0.54),
+    });
+  };
+
+  for (let i = 0; i < total; i++) {
+    const entry = entries[i];
+    onProgress?.(i + 1, total);
+
+    if (entry.kind === 'blank' || (entry.kind === 'image' && (entry.image.isBlank || !entry.image.file))) {
+      const item = entry.image;
+      const effMarginPreset = item.margin === 'global' ? imageSettings.margin : item.margin;
+      const marginPt = MARGIN_PT[effMarginPreset];
+      const sizeKey = imageSettings.paperSize === 'auto' ? 'a4' : imageSettings.paperSize;
+      const ori =
+        item.orientation !== 'global'
+          ? item.orientation
+          : imageSettings.orientation === 'landscape'
+          ? 'landscape'
+          : 'portrait';
+      const dims = getPaperDimensions(sizeKey, ori);
+      const page = outPdf.addPage([dims.width, dims.height]);
+      drawPageNumberIfNeeded(page, i, marginPt);
+      continue;
+    }
+
+    if (entry.kind === 'image') {
+      const item = entry.image;
+      const effMarginPreset = item.margin === 'global' ? imageSettings.margin : item.margin;
+      const marginPt = MARGIN_PT[effMarginPreset];
+
+      const processed = await renderProcessedImageBytes(item, imageSettings.quality);
+      const pdfImage =
+        processed.format === 'png'
+          ? await outPdf.embedPng(processed.bytes)
+          : await outPdf.embedJpg(processed.bytes);
+
+      const layout = resolveImagePageLayout(item, imageSettings, {
+        width: pdfImage.width,
+        height: pdfImage.height,
+      });
+      const { pageW, pageH, drawW, drawH } = layout;
+
+      const page = outPdf.addPage([pageW, pageH]);
+      page.drawImage(pdfImage, {
+        x: (pageW - drawW) / 2,
+        y: (pageH - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+      drawPageNumberIfNeeded(page, i, marginPt);
+      continue;
+    }
+
+    // PDF Page entry
+    if (entry.kind !== 'pdf') continue;
+    const srcRef = pdfSources.get(entry.sourcePdfId);
+    if (!srcRef) continue;
+    const pdfLibDoc = await getPdfLibDoc(entry.sourcePdfId);
+    const totalSrcPages = pdfLibDoc.getPageCount();
+    if (entry.pageNumber < 1 || entry.pageNumber > totalSrcPages) continue;
+
+    const activeRedactions = (entry.redactions || []).filter((r) => r.enabled);
+    const delta = ((entry.rotationDelta % 360) + 360) % 360;
+
+    if (activeRedactions.length > 0 && flattenRedactedPages && srcRef.pdfJsDoc) {
+      const jsPage = await srcRef.pdfJsDoc.getPage(entry.pageNumber);
+      const finalRot = (jsPage.rotate + delta) % 360;
+      const unscaled = jsPage.getViewport({ scale: 1, rotation: finalRot });
+      const maxDim = Math.max(unscaled.width, unscaled.height, 1);
+      const renderScale = Math.min(2.75, Math.max(1.5, 2400 / maxDim));
+      const viewport = jsPage.getViewport({ scale: renderScale, rotation: finalRot });
+
+      const canvas = document.createElement('canvas');
+      let jpegBlob: Blob;
+      try {
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        const ctx = canvas.getContext('2d', {
+          alpha: false,
+          willReadFrequently: maskStyle === 'mosaic',
+        });
+        if (!ctx) throw new Error('Unable to obtain 2D context for privacy flattening.');
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        await jsPage.render({
+          canvasContext: ctx,
+          viewport,
+          canvas,
+        }).promise;
+
+        drawRedactionsOnCanvas(ctx, canvas.width, canvas.height, activeRedactions, delta, maskStyle);
+
+        jpegBlob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
+            'image/jpeg',
+            0.93
+          );
+        });
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+
+      const imgBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+      const embeddedImg = await outPdf.embedJpg(imgBytes);
+      const newPage = outPdf.addPage([unscaled.width, unscaled.height]);
+      newPage.drawImage(embeddedImg, {
+        x: 0,
+        y: 0,
+        width: unscaled.width,
+        height: unscaled.height,
+      });
+      drawPageNumberIfNeeded(newPage, i, 20);
+      continue;
+    }
+
+    const [copiedPage] = await outPdf.copyPages(pdfLibDoc, [entry.pageNumber - 1]);
+    const baseRot = ((copiedPage.getRotation().angle % 360) + 360) % 360;
+
+    if (activeRedactions.length > 0) {
+      const { width: rawW, height: rawH } = copiedPage.getSize();
+      const fillColor =
+        maskStyle === 'solid'
+          ? rgb(0.06, 0.09, 0.16)
+          : maskStyle === 'mosaic'
+          ? rgb(0.24, 0.29, 0.37)
+          : rgb(0.84, 0.87, 0.91);
+
+      for (const box of activeRedactions) {
+        const rawBox = inverseTransformBoxFromRotation(box, baseRot);
+        copiedPage.drawRectangle({
+          x: rawBox.x * rawW,
+          y: (1 - (rawBox.y + rawBox.h)) * rawH,
+          width: rawBox.w * rawW,
+          height: rawBox.h * rawH,
+          color: fillColor,
+          opacity: 1,
+        });
+      }
+    }
+
+    if (delta !== 0) {
+      copiedPage.setRotation(degrees((baseRot + delta) % 360));
+    }
+    outPdf.addPage(copiedPage);
+    drawPageNumberIfNeeded(copiedPage, i, 20);
   }
 
   const pdfBytes = await outPdf.save();

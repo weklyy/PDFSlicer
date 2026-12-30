@@ -106,6 +106,8 @@ export function ExtractPdfWorkspace({ t, onNotify }: ExtractPdfWorkspaceProps) {
   );
 
   const replaceInputRef = useRef<HTMLInputElement>(null);
+  const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
+  const loadSeqRef = useRef(0);
 
   const clearResult = useCallback(() => {
     setResultBlob(null);
@@ -124,6 +126,7 @@ export function ExtractPdfWorkspace({ t, onNotify }: ExtractPdfWorkspaceProps) {
 
   const loadFile = useCallback(
     async (pdfFile: File) => {
+      const seq = ++loadSeqRef.current;
       stopOngoingScan();
       setIsScanningPrivacy(false);
       setScanProgress(null);
@@ -136,10 +139,16 @@ export function ExtractPdfWorkspace({ t, onNotify }: ExtractPdfWorkspaceProps) {
 
       try {
         const [meta, doc] = await Promise.all([getPdfPagesMeta(pdfFile), loadPdfDocument(pdfFile)]);
-        setPdfDoc((prev) => {
-          prev?.destroy();
-          return doc;
-        });
+        if (seq !== loadSeqRef.current) {
+          doc.destroy().catch(() => {});
+          return;
+        }
+        const prevDoc = pdfDocRef.current;
+        pdfDocRef.current = doc;
+        setPdfDoc(doc);
+        if (prevDoc && prevDoc !== doc) {
+          prevDoc.destroy().catch(() => {});
+        }
         setSourceMeta(meta);
         const initial: ExtractPageItem[] = meta.map((m) => ({
           uid: makeUid(),
@@ -153,10 +162,13 @@ export function ExtractPdfWorkspace({ t, onNotify }: ExtractPdfWorkspaceProps) {
         setPageItems(initial);
         setRangeInput(meta.length > 0 ? `1-${meta.length}` : '');
       } catch (err) {
+        if (seq !== loadSeqRef.current) return;
         console.error(err);
         onNotify('error', t.processError);
       } finally {
-        setLoadingPdf(false);
+        if (seq === loadSeqRef.current) {
+          setLoadingPdf(false);
+        }
       }
     },
     [clearResult, onNotify, stopOngoingScan, t.processError]
@@ -164,10 +176,13 @@ export function ExtractPdfWorkspace({ t, onNotify }: ExtractPdfWorkspaceProps) {
 
   useEffect(() => {
     return () => {
+      loadSeqRef.current++;
       stopOngoingScan();
-      pdfDoc?.destroy();
+      const currentDoc = pdfDocRef.current;
+      pdfDocRef.current = null;
+      currentDoc?.destroy().catch(() => {});
     };
-  }, [pdfDoc, stopOngoingScan]);
+  }, [stopOngoingScan]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (files) => {

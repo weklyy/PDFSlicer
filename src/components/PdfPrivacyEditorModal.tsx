@@ -462,6 +462,7 @@ export function PdfPrivacyEditorModal({
                   maskStyle={maskStyle}
                   hideRedactions={holdingOriginal}
                   eager
+                  interactiveCanvas
                 />
 
                 {/* Interactive Box Overlay Layer */}

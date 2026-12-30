@@ -561,23 +561,28 @@ async function renderPageForAiScan(
   const viewport = page.getViewport({ scale });
 
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.floor(viewport.width));
-  canvas.height = Math.max(1, Math.floor(viewport.height));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Unable to initialize canvas for AI scan');
+  try {
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Unable to initialize canvas for AI scan');
 
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  await page.render({
-    canvasContext: ctx,
-    viewport,
-    canvas,
-  }).promise;
+    await page.render({
+      canvasContext: ctx,
+      viewport,
+      canvas,
+    }).promise;
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
-  const imageBase64 = dataUrl.split(',')[1] || '';
-  return { imageBase64, mimeType: 'image/jpeg' };
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+    const imageBase64 = dataUrl.split(',')[1] || '';
+    return { imageBase64, mimeType: 'image/jpeg' };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 /**
@@ -801,23 +806,28 @@ export function drawRedactionsOnCanvas(
     if (maskStyle === 'blur') {
       const blurRadius = Math.max(4, Math.min(16, Math.round(Math.min(rw, rh) * 0.35)));
       const tmp = document.createElement('canvas');
-      tmp.width = rw;
-      tmp.height = rh;
-      const tctx = tmp.getContext('2d');
-      if (tctx) {
-        tctx.drawImage(ctx.canvas, rx, ry, rw, rh, 0, 0, rw, rh);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(rx, ry, rw, rh);
-        ctx.clip();
-        ctx.filter = `blur(${blurRadius}px)`;
-        // Draw slightly oversized to avoid clean edge bleed-through
-        ctx.drawImage(tmp, rx - blurRadius, ry - blurRadius, rw + blurRadius * 2, rh + blurRadius * 2);
-        // Apply a subtle neutral veil so dark strokes can't be deconvolved
-        ctx.filter = 'none';
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.32)';
-        ctx.fillRect(rx, ry, rw, rh);
-        ctx.restore();
+      try {
+        tmp.width = rw;
+        tmp.height = rh;
+        const tctx = tmp.getContext('2d');
+        if (tctx) {
+          tctx.drawImage(ctx.canvas, rx, ry, rw, rh, 0, 0, rw, rh);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(rx, ry, rw, rh);
+          ctx.clip();
+          ctx.filter = `blur(${blurRadius}px)`;
+          // Draw slightly oversized to avoid clean edge bleed-through
+          ctx.drawImage(tmp, rx - blurRadius, ry - blurRadius, rw + blurRadius * 2, rh + blurRadius * 2);
+          // Apply a subtle neutral veil so dark strokes can't be deconvolved
+          ctx.filter = 'none';
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.32)';
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.restore();
+        }
+      } finally {
+        tmp.width = 0;
+        tmp.height = 0;
       }
     }
   }

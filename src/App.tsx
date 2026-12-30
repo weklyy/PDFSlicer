@@ -4,19 +4,18 @@
  */
 
 import { useCallback, useState } from 'react';
-import { Languages, Images, FileStack, Scissors } from 'lucide-react';
+import { Languages, Layers, Scissors } from 'lucide-react';
 import { dictionaries, getDefaultLanguage, Language, languageNames } from './lib/i18n';
-import { ImageToPdfWorkspace } from './components/ImageToPdfWorkspace';
-import { ExtractPdfWorkspace } from './components/ExtractPdfWorkspace';
+import { DocumentStudioWorkspace } from './components/DocumentStudioWorkspace';
 import { SlicePdfWorkspace } from './components/SlicePdfWorkspace';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { cn } from './lib/utils';
 
-type WorkspaceMode = 'imageToPdf' | 'extract' | 'slice';
+type WorkspaceMode = 'studio' | 'slice';
 
 export default function App() {
   const [lang, setLang] = useState<Language>(() => getDefaultLanguage());
-  const [mode, setMode] = useState<WorkspaceMode>('imageToPdf');
+  const [mode, setMode] = useState<WorkspaceMode>('studio');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const t = dictionaries[lang] || dictionaries.zh;
@@ -33,9 +32,8 @@ export default function App() {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const navItems: Array<{ key: WorkspaceMode; label: string; icon: typeof Images }> = [
-    { key: 'imageToPdf', label: t.modeImageToPdf, icon: Images },
-    { key: 'extract', label: t.modeExtract, icon: FileStack },
+  const navItems: Array<{ key: WorkspaceMode; label: string; icon: typeof Layers }> = [
+    { key: 'studio', label: t.modeStudio, icon: Layers },
     { key: 'slice', label: t.modeSlice, icon: Scissors },
   ];
 
@@ -65,7 +63,7 @@ export default function App() {
         {/* Zone 2: Clean single-line mode navigation */}
         <nav
           aria-label="Workspace modes"
-          className="flex items-center gap-4 sm:gap-7 h-full overflow-x-auto no-scrollbar"
+          className="flex items-center gap-5 sm:gap-8 h-full overflow-x-auto no-scrollbar"
         >
           {navItems.map(({ key, label, icon: Icon }) => {
             const active = mode === key;
@@ -122,13 +120,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Studio Area — keep all 3 workspaces mounted so switching modes preserves user files & edits */}
+      {/* Main Studio Area — keep both workspaces mounted so switching modes preserves user files & edits */}
       <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div className={mode === 'imageToPdf' ? 'flex-1 flex min-h-0' : 'hidden'}>
-          <ImageToPdfWorkspace t={t} onNotify={notify} />
-        </div>
-        <div className={mode === 'extract' ? 'flex-1 flex min-h-0' : 'hidden'}>
-          <ExtractPdfWorkspace t={t} onNotify={notify} />
+        <div className={mode === 'studio' ? 'flex-1 flex min-h-0' : 'hidden'}>
+          <DocumentStudioWorkspace t={t} onNotify={notify} />
         </div>
         <div className={mode === 'slice' ? 'flex-1 flex min-h-0' : 'hidden'}>
           <SlicePdfWorkspace t={t} onNotify={notify} />

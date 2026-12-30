@@ -60,6 +60,9 @@ export function SlicePdfWorkspace({ t, onNotify }: SlicePdfWorkspaceProps) {
   const [showResultModal, setShowResultModal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sourceDocRef = useRef<PDFDocumentProxy | null>(null);
+  const outputDocRef = useRef<PDFDocumentProxy | null>(null);
+  const loadSeqRef = useRef(0);
 
   const clearResult = useCallback(() => {
     setResultBlob(null);
@@ -67,14 +70,15 @@ export function SlicePdfWorkspace({ t, onNotify }: SlicePdfWorkspaceProps) {
       if (prev) URL.revokeObjectURL(prev);
       return null;
     });
-    setOutputDoc((prev) => {
-      prev?.destroy();
-      return null;
-    });
+    const prevOut = outputDocRef.current;
+    outputDocRef.current = null;
+    setOutputDoc(null);
+    prevOut?.destroy().catch(() => {});
   }, []);
 
   const loadFile = useCallback(
     async (pdfFile: File) => {
+      const seq = ++loadSeqRef.current;
       setLoadingPdf(true);
       clearResult();
       setFile(pdfFile);
@@ -84,16 +88,25 @@ export function SlicePdfWorkspace({ t, onNotify }: SlicePdfWorkspaceProps) {
 
       try {
         const [meta, doc] = await Promise.all([getPdfPagesMeta(pdfFile), loadPdfDocument(pdfFile)]);
-        setSourceDoc((prev) => {
-          prev?.destroy();
-          return doc;
-        });
+        if (seq !== loadSeqRef.current) {
+          doc.destroy().catch(() => {});
+          return;
+        }
+        const prevSource = sourceDocRef.current;
+        sourceDocRef.current = doc;
+        setSourceDoc(doc);
+        if (prevSource && prevSource !== doc) {
+          prevSource.destroy().catch(() => {});
+        }
         setSourceMeta(meta);
       } catch (err) {
+        if (seq !== loadSeqRef.current) return;
         console.error(err);
         onNotify('error', t.processError);
       } finally {
-        setLoadingPdf(false);
+        if (seq === loadSeqRef.current) {
+          setLoadingPdf(false);
+        }
       }
     },
     [clearResult, onNotify, t.processError]
@@ -101,10 +114,15 @@ export function SlicePdfWorkspace({ t, onNotify }: SlicePdfWorkspaceProps) {
 
   useEffect(() => {
     return () => {
-      sourceDoc?.destroy();
-      outputDoc?.destroy();
+      loadSeqRef.current++;
+      const sDoc = sourceDocRef.current;
+      const oDoc = outputDocRef.current;
+      sourceDocRef.current = null;
+      outputDocRef.current = null;
+      sDoc?.destroy().catch(() => {});
+      oDoc?.destroy().catch(() => {});
     };
-  }, [sourceDoc, outputDoc]);
+  }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (files) => {
@@ -151,10 +169,12 @@ export function SlicePdfWorkspace({ t, onNotify }: SlicePdfWorkspaceProps) {
         return url;
       });
       const outDoc = await loadPdfDocument(blob);
-      setOutputDoc((prev) => {
-        prev?.destroy();
-        return outDoc;
-      });
+      const prevOut = outputDocRef.current;
+      outputDocRef.current = outDoc;
+      setOutputDoc(outDoc);
+      if (prevOut && prevOut !== outDoc) {
+        prevOut.destroy().catch(() => {});
+      }
       setCanvasTab('output');
       onNotify('success', t.generatedSuccess);
     } catch (err) {
